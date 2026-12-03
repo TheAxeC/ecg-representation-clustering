@@ -2,8 +2,12 @@
 
 Uses cached representations only (no streaming):
   significance : paired Wilcoxon across seeds for the headline contrasts (k-means).
-  K-sensitivity: AMI for K in 2..8 (AMI is comparable across K).
-  nonlinear    : random-forest supervised ceiling (vs the linear LR ceiling).
+  K-sensitivity: AMI for K in 2..8 (AMI is comparable across K). Written to
+                 results/k_sensitivity.csv as well as printed, for the same reason as the
+                 non-linear ceiling below.
+  nonlinear    : random-forest supervised ceiling (vs the linear LR ceiling). Written to
+                 results/nonlinear_ceiling.csv as well as printed, because the manuscript
+                 quotes it and every quoted number has to be regenerable from a committed file.
   imbalance    : natural-imbalance clustering (subsample AF within the cohort).
 """
 from __future__ import annotations
@@ -64,23 +68,34 @@ def m2_ksensitivity(reps, y, g):
     print("\nK-sensitivity (k-means, AMI vs 2-class labels, power scaling):")
     hdr = "  K   " + "  ".join(f"{r:12s}" for r in reps)
     print(hdr)
+    rows = []
     for K in range(2, 9):
         row = []
         for r, X in reps.items():
             Xs = PowerTransformer().fit_transform(X)
             yp = KMeans(K, n_init=10, random_state=0).fit_predict(Xs)
-            row.append(adjusted_mutual_info_score(y, yp))
+            ami = adjusted_mutual_info_score(y, yp)
+            rows.append({"representation": r, "K": K, "AMI": ami})
+            row.append(ami)
         print(f"  {K}   " + "  ".join(f"{v:12.3f}" for v in row))
+    pd.DataFrame(rows).to_csv(RES / "k_sensitivity.csv", index=False)
+    print(f"  -> {RES / 'k_sensitivity.csv'}")
 
 
 def m3_nonlinear(reps, y, g):
     print("\nNonlinear (random-forest) vs linear ceiling (patient-grouped 5-fold acc):")
     cv = StratifiedGroupKFold(5)
+    rows = []
     for r, X in reps.items():
         Xs = PowerTransformer().fit_transform(X)
         rf = RandomForestClassifier(n_estimators=200, random_state=0, n_jobs=-1, class_weight="balanced")
-        acc = cross_val_score(rf, Xs, y, groups=g, cv=cv, scoring="accuracy").mean()
-        print(f"  {r:13s} RF acc={acc:.3f}")
+        folds = cross_val_score(rf, Xs, y, groups=g, cv=cv, scoring="accuracy")
+        rows.append({"representation": r, "probe": "random_forest",
+                     "acc_mean": folds.mean(), "acc_std": folds.std(ddof=1),
+                     "n_folds": len(folds)})
+        print(f"  {r:13s} RF acc={folds.mean():.3f}")
+    pd.DataFrame(rows).to_csv(RES / "nonlinear_ceiling.csv", index=False)
+    print(f"  -> {RES / 'nonlinear_ceiling.csv'}")
 
 
 def d3_imbalance(reps, y, g):

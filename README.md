@@ -40,8 +40,11 @@ Paths resolve from `core/config.py`: inputs from `PTBXL_DIR` / `MITBIH_DIR`, res
 - `fed_cluster.py`: federated k-means (FedAvg centroid aggregation), IID and non-IID, 10 sites.
 - `mitbih_bench.py`: MIT-BIH N-vs-V beat-morphology arm.
 - `run_analyses.py`: significance (paired Wilcoxon), K-sensitivity AMI (K=2..8), random-forest nonlinear ceiling, 9:1 imbalance. Prints to stdout.
+- `supervised_axis.py`: out-of-fold test of whether the label information is off the dominant axes or absent. The discriminant is fitted on training patients, held-out patients are projected onto it and clustered without labels, and the comparison is k-means on the same held-out records in their native space.
+- `uncertainty.py`: bootstrap intervals (over seeds and over patients) and effect sizes (Cliff's delta, matched-pairs rank-biserial) for every headline contrast, plus the 9:1 imbalance contrast repeated over ten seeds.
+- `compute_cost.py`: deployment cost per representation (dimensionality, parameters, training and load time, inference time per record, peak inference memory, clustering time). Each representation is measured in its own subprocess so peak memory is that representation's alone.
 - `native500_check.py`: ECGFounder native-500 Hz vs upsampled-100 Hz consistency check. Prints to stdout.
-- `figures.py`: builds Figs 1-4 and prints Tables 1/2/3 from the CSVs.
+- `figures.py`: builds Figs 1-4 and prints Tables 1/2/3 from the CSVs. Reads the interval CSVs from `uncertainty.py` and errors out if they are missing, since every figure carries an interval. Note the file names are NOT the manuscript numbers: `fig1_ari_heatmap` is Figure 1, `fig3_sep_vs_clust` is Figure 2, `fig2_silhouette_trap` is Figure 3, `fig4_federated` is Figure 4.
 
 ## Setup and reproduce
 ```bash
@@ -51,6 +54,8 @@ python3 paper.py                                # rebuild every result + figure,
 # or run a single driver, e.g.:
 python -m experiments.compare_strong            # ECGFounder head-to-head (Table 1 foundation rows)
 python -m experiments.run_analyses      # significance / K-sweep / RF ceiling / imbalance (stdout)
+python -m experiments.uncertainty       # bootstrap intervals + effect sizes
+python -m experiments.compute_cost      # deployment cost per representation
 ```
 Re-runs are near-instant once the cohort, features, and frozen embeddings are cached under `PTBXL_DIR` (`_cohort_0_lr.pkl`, `_feats_2542_lr.npz`, `_hubert_emb.npy`, `_ecgfounder_emb_up100.npy`). The first run streams the PTB-XL cohort and embeds the foundation models.
 
@@ -64,6 +69,13 @@ Re-runs are near-instant once the cohort, features, and frozen embeddings are ca
 | `results_compare_strong.csv` | `compare_strong.py` | Table 1 (HuBERT 0.195, ECGFounder 0.885); Figs 1-3 |
 | `results_federated.csv` | `fed_cluster.py` | Table 2; Fig 4 (centralized / IID / non-IID, retention) |
 | `results_mitbih.csv`, `baselines_mitbih.csv` | `mitbih_bench.py` | Table 3 (beat-morph 0.783, conv-AE, raw-beat) |
+| `results_federated_seeds.csv` | `fed_cluster.py` | per-seed federated ARIs behind Table 2; error bars in Fig 4 |
+| `uncertainty_seed_ci.csv` | `uncertainty.py` | seed intervals for every cell of every sweep |
+| `uncertainty_cohort_ci.csv` | `uncertainty.py` | patient-bootstrap intervals on Table 1 and Figs 1-3 |
+| `uncertainty_effects.csv` | `uncertainty.py` | Cliff's delta, rank-biserial and paired-difference intervals beside each Wilcoxon |
+| `uncertainty_imbalance.csv` | `uncertainty.py` | the 9:1 imbalance contrast over ten seeds |
+| `compute_cost.csv` | `compute_cost.py` | the deployment-cost table |
+| `supervised_axis.csv` | `supervised_axis.py` | the per-representation mechanism in Results 4.2 |
 
 The ECGFounder supervised ceiling (0.983) is taken from `compare_strong` and hard-coded as a constant in `figures.py`. Stdout-only numbers (significance deltas/p-values, K-sensitivity AMI, RF ceilings, imbalance, native-500 consistency) come from `run_analyses.py` and `native500_check.py`.
 

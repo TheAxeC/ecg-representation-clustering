@@ -29,7 +29,10 @@ def _resample_stack(recordings, target_len=2500):
     return np.asarray(X, dtype=np.float32)                 # (N, leads, target_len)
 
 
-def deep_ae_embedding(recordings, latent=32, epochs=50, batch=64, lr=1e-3, seed=0):
+def deep_ae_embedding(recordings, latent=32, epochs=50, batch=64, lr=1e-3, seed=0,
+                      return_model=False):
+    """Set return_model to also get the trained module back, so the encoder forward pass
+    can be timed on its own for the compute-cost table. The default path is unchanged."""
     import torch
     import torch.nn as nn
     from torch.utils.data import DataLoader, TensorDataset, random_split
@@ -99,4 +102,4 @@ def deep_ae_embedding(recordings, latent=32, epochs=50, batch=64, lr=1e-3, seed=
     model.eval()
     with torch.no_grad():
         _, z = model(t)
-    return z.numpy()
+    return (z.numpy(), model) if return_model else z.numpy()

@@ -96,6 +96,7 @@ def central_kmeans(X, seed):
 def main():
     reps, y, groups = load_reps()
     rows = []
+    seed_rows = []          # per-seed ARIs, so uncertainty.py can put intervals on Table 2 / Fig 4
     for name, X in reps.items():
         Xs = PowerTransformer().fit_transform(X)
         cen = [adjusted_rand_score(y, central_kmeans(Xs, s)) for s in SEEDS]
@@ -106,10 +107,15 @@ def main():
                 aris.append(adjusted_rand_score(y, federated_kmeans(Xs, parts, s)))
             rows.append({"representation": name, "setting": f"federated_{mode}",
                          "ARI_mean": np.mean(aris), "ARI_std": np.std(aris)})
+            seed_rows += [{"representation": name, "setting": f"federated_{mode}",
+                           "seed": s, "ARI": a} for s, a in zip(SEEDS, aris)]
         rows.append({"representation": name, "setting": "centralized",
                      "ARI_mean": np.mean(cen), "ARI_std": np.std(cen)})
+        seed_rows += [{"representation": name, "setting": "centralized",
+                       "seed": s, "ARI": a} for s, a in zip(SEEDS, cen)]
     df = pd.DataFrame(rows)
     df.to_csv(config.RESULTS_DIR / "results_federated.csv", index=False)
+    pd.DataFrame(seed_rows).to_csv(config.RESULTS_DIR / "results_federated_seeds.csv", index=False)
     piv = df.pivot(index="representation", columns="setting", values="ARI_mean")[
         ["centralized", "federated_iid", "federated_noniid"]]
     print(f"Federated k-means, {N_CLIENTS} clients, {len(SEEDS)} seeds, mean ARI:\n")

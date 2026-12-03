@@ -28,6 +28,9 @@ DRIVERS = [
     "fed_cluster",          # federated k-means IID / non-IID -> results_federated (Table 2)
     "mitbih_bench",         # MIT-BIH N-vs-V beat morphology  -> results_mitbih (Table 3)
     "run_analyses", # significance / K-sweep / RF ceiling / imbalance (stdout)
+    "supervised_axis",      # out-of-fold supervised-axis check   -> supervised_axis.csv
+    "uncertainty",          # bootstrap intervals + effect sizes  -> uncertainty_*.csv
+    "compute_cost",         # deployment cost per representation  -> compute_cost.csv
     "figures",              # Figs 1-4 + printed tables
 ]
 
